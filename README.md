@@ -21,7 +21,7 @@
 ## The city I built this year
 
 <p align="center">
-  <img width="100%" src="./profile-3d-contrib/profile-customize.svg" alt="3D contribution city"/>
+  <img width="100%" src="./city/city.svg" alt="Isometric night city where each building is a day of GitHub contributions"/>
 </p>
 
 <p align="center"><sub>Every building is a day. Taller means more contributions.</sub></p>
@@ -36,9 +36,8 @@
 ## Landmarks
 
 <p align="center">
-  <!-- Replace REPO_NAME with your repos -->
-  <a href="https://github.com/avion9/REPO_NAME"><img src="https://github-readme-stats.vercel.app/api/pin/?username=avion9&repo=REPO_NAME&hide_border=true&bg_color=071a1f&title_color=22d3ee&text_color=a5f3fc&icon_color=22d3ee"/></a>
-  <a href="https://github.com/avion9/REPO_NAME_2"><img src="https://github-readme-stats.vercel.app/api/pin/?username=avion9&repo=REPO_NAME_2&hide_border=true&bg_color=071a1f&title_color=22d3ee&text_color=a5f3fc&icon_color=22d3ee"/></a>
+  <a href="https://github.com/Avion9/Cine4us"><img width="48%" src="./city/landmark-Cine4us.svg" alt="Cine4us"/></a>
+  <a href="https://github.com/Avion9/Todo-List"><img width="48%" src="./city/landmark-Todo-List.svg" alt="Todo-List"/></a>
 </p>
 
 <p align="center">

@@ -14,11 +14,12 @@ jobs:
     name: generate-github-profile-3d-contrib
     steps:
       - uses: actions/checkout@v4
-      - uses: yoshi389111/github-profile-3d-contrib@latest
+      - name: Build the city
+        run: python3 city/build_city.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
-          SETTING_JSON: ./settings-cyan.json
+          LANDMARKS: Cine4us,Todo-List
       - name: Commit & Push
         run: |
           git config user.name "github-actions[bot]"
