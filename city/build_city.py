@@ -24,11 +24,12 @@ COLS, ROWS = 4, 3           # month blocks
 BW, BD = 7, 6               # a block is 7 weekdays by up to 6 weeks
 CX = math.cos(math.radians(30))
 
-INK, MUTED, ACCENT, WARM = "#d9fbff", "#7fb4bf", "#22d3ee", "#ffd08a"
+# Palette sampled from the profile logo: slate, navy, electric blue, icy core.
+INK, MUTED, ACCENT, GLOW = "#ddfbfd", "#8fb3c4", "#39b3e3", "#ddfbfd"
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 # (roof, left wall, right wall) by GitHub contribution level 1-4
-WALLS = [("#1d6471", "#12444f", "#0d333c"), ("#23899a", "#175d6b", "#104652"),
-         ("#2fbfd6", "#1c7a8c", "#135a69"), ("#a5f3fc", "#2596aa", "#196f80")]
+WALLS = [("#1c5592", "#193e63", "#14304d"), ("#1a68ad", "#1a4b82", "#163c68"),
+         ("#178fd0", "#1a68ad", "#1a4b82"), ("#aceaf7", "#197cc2", "#1c5592")]
 LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
 
 
@@ -97,7 +98,7 @@ def box(half, h0, h1, colours):
 
 def windows(half, h0, h1, rng):
     a, b = half * 2 * CX * U, half * U
-    lit = {ACCENT: [], WARM: [], "#0a2a32": []}
+    lit = {ACCENT: [], GLOW: [], "#0f2742": []}
     z = h0 + 5
     while z + 4 < h1 - 2:
         for side in (-1, 1):
@@ -124,15 +125,15 @@ def building(count, level, height, rng):
     out += box(.29, step, height, colours) + windows(.29, step, height, rng)
     if count >= 10:
         out += (f'<path d="M0 {-height:.1f}v-20" stroke="{INK}" stroke-width="1.6"/>'
-                f'<circle class="beacon" cy="{-height-21:.1f}" r="2.6" fill="{WARM}"/>')
+                f'<circle class="beacon" cy="{-height-21:.1f}" r="2.6" fill="{GLOW}"/>')
     return out
 
 
 def tree(rng):
     s = rng.uniform(.8, 1.15)
-    return (f'<path d="M0 0v{-5*s:.1f}" stroke="#0c3a3d" stroke-width="2"/>'
-            f'<path d="M{-5*s:.1f} {-4*s:.1f}L0 {-17*s:.1f}L{5*s:.1f} {-4*s:.1f}z" fill="#14625c"/>'
-            f'<path d="M0 {-17*s:.1f}L{5*s:.1f} {-4*s:.1f}H0z" fill="#0f4c4a"/>')
+    return (f'<path d="M0 0v{-5*s:.1f}" stroke="#19323b" stroke-width="2"/>'
+            f'<path d="M{-5*s:.1f} {-4*s:.1f}L0 {-17*s:.1f}L{5*s:.1f} {-4*s:.1f}z" fill="#2a5560"/>'
+            f'<path d="M0 {-17*s:.1f}L{5*s:.1f} {-4*s:.1f}H0z" fill="#1f434d"/>')
 
 
 def text(x, y, value, size, fill=INK, weight=400, anchor="start"):
@@ -155,13 +156,13 @@ def traffic(full_w, full_d):
     for c in range(1, COLS):
         x = MARGIN + c * BW + (c - .5) * STREET
         out.append('<path d="M{:.1f} {:.1f}L{:.1f} {:.1f}" class="lane"/>'.format(*iso(x, 0), *iso(x, full_d)))
-        car((x - .45, 0), (x - .45, full_d), WARM)
-        car((x + .45, full_d), (x + .45, 0), "#f2716b")
+        car((x - .45, 0), (x - .45, full_d), GLOW)
+        car((x + .45, full_d), (x + .45, 0), "#39b3e3")
     for r in range(1, ROWS):
         y = MARGIN + r * BD + (r - .5) * STREET
         out.append('<path d="M{:.1f} {:.1f}L{:.1f} {:.1f}" class="lane"/>'.format(*iso(0, y), *iso(full_w, y)))
-        car((0, y - .45), (full_w, y - .45), "#f2716b")
-        car((full_w, y + .45), (0, y + .45), WARM)
+        car((0, y - .45), (full_w, y - .45), "#39b3e3")
+        car((full_w, y + .45), (0, y + .45), GLOW)
     return "".join(out)
 
 
@@ -174,7 +175,7 @@ def month_label(first, bx, by, shadows):
     end = min((BW - .1, 2.2, 4.6), key=hidden)
     x, y = iso(bx + end, by + BD - .12)
     return (f'<text transform="matrix({CX:.3f} .5 {-CX:.3f} .5 {x:.1f} {y:.1f})" font-size="23" '
-            f'font-weight="700" text-anchor="end" fill="#8fc6d1">{first:%b}</text>')
+            f'font-weight="700" text-anchor="end" fill="#9cc9dd">{first:%b}</text>')
 
 
 def city(days, totals, months, today):
@@ -184,23 +185,23 @@ def city(days, totals, months, today):
     scale = min(1, math.sqrt(40 / peak)) if peak else 1
 
     sky = random.Random(7)
-    body = [f'<rect width="{W}" height="{H}" rx="16" fill="#071a1f"/>']
+    body = [f'<rect width="{W}" height="{H}" rx="16" fill="#0e2024"/>']
     body += [f'<circle cx="{sky.uniform(20, W-20):.0f}" cy="{sky.uniform(16, 330):.0f}" '
              f'r="{sky.choice((.8, 1, 1.4))}" fill="{INK}" opacity="{sky.uniform(.2, .6):.2f}"/>' for _ in range(70)]
 
     # The slab the city stands on.
     left, front, right = iso(0, full_d), iso(full_w, full_d), iso(full_w, 0)
     down = lambda p: (p[0], p[1] + 14)
-    body += [poly([left, front, down(front), down(left)], "#0a262d"),
-             poly([front, right, down(right), down(front)], "#061519"),
-             ground(0, 0, full_w, full_d, "#0b2229"), traffic(full_w, full_d)]
+    body += [poly([left, front, down(front), down(left)], "#0f242b"),
+             poly([front, right, down(right), down(front)], "#0a171b"),
+             ground(0, 0, full_w, full_d, "#132a32"), traffic(full_w, full_d)]
 
     lots, objects, blocks, shadows = [], [], [], []
     for i, first in enumerate(months):
         bx = MARGIN + (i % COLS) * (BW + STREET)
         by = MARGIN + (i // COLS) * (BD + STREET)
         blocks.append((first, bx, by))
-        lots.append(ground(bx - .2, by - .2, bx + BW + .2, by + BD + .2, "#113640"))
+        lots.append(ground(bx - .2, by - .2, bx + BW + .2, by + BD + .2, "#19323b"))
         offset = (first.weekday() + 1) % 7  # Sunday first, like GitHub
         day = first
         while day.month == first.month:
@@ -209,7 +210,7 @@ def city(days, totals, months, today):
             count, level = days.get(day, (0, 0))
             rng = random.Random(day.toordinal())
             px, py = iso(x, y)
-            lots.append(ground(x - .44, y - .44, x + .44, y + .44, "#17444f" if day <= today else "#0f2f38"))
+            lots.append(ground(x - .44, y - .44, x + .44, y + .44, "#21414d" if day <= today else "#162d36"))
             if count:
                 height = 8 + 28 * math.sqrt(count) * scale
                 art = building(count, level, height, rng)
@@ -244,7 +245,7 @@ def city(days, totals, months, today):
     body += [text(W - 48, H - 74, "One block per month", 20, MUTED, anchor="end"),
              text(W - 48, H - 44, "One building per active day", 20, MUTED, anchor="end")]
 
-    style = (f"text{{font-family:{FONT}}}.lane{{stroke:#24525d;stroke-width:1.4;stroke-dasharray:8 9}}"
+    style = (f"text{{font-family:{FONT}}}.lane{{stroke:#35576a;stroke-width:1.4;stroke-dasharray:8 9}}"
              ".rise{animation:rise .9s cubic-bezier(.2,.8,.2,1) backwards}"
              "@keyframes rise{from{transform:scaleY(0)}}"
              ".beacon{animation:blink 2.4s steps(2,jump-none) infinite}@keyframes blink{to{opacity:.25}}"
@@ -258,8 +259,8 @@ def landmark(repo):
     lines = textwrap.wrap(repo["description"] or "", 44)
     if len(lines) > 3:
         lines = lines[:2] + [textwrap.shorten(" ".join(lines[2:]), 44, placeholder="…")]
-    body = ['<rect width="440" height="170" rx="12" fill="#0b2229"/>', text(24, 42, repo["name"], 22, INK, 700)]
-    body += [text(24, 72 + i * 22, line, 15, "#a9cdd5") for i, line in enumerate(lines)]
+    body = ['<rect width="440" height="170" rx="12" fill="#132a32"/>', text(24, 42, repo["name"], 22, INK, 700)]
+    body += [text(24, 72 + i * 22, line, 15, "#b4d0dc") for i, line in enumerate(lines)]
     body += [f'<circle cx="30" cy="143" r="6" fill="{lang["color"] or ACCENT}"/>', text(44, 148, lang["name"], 15, MUTED)]
     if repo["stargazerCount"]:
         n = repo["stargazerCount"]
