@@ -1,0 +1,9 @@
+{
+  "backgroundColor": "#071a1f",
+  "foregroundColor": "#a5f3fc",
+  "strongColor": "#22d3ee",
+  "weakColor": "#0e4d57",
+  "radarColor": "#22d3ee",
+  "growingAnimation": true,
+  "contribColors": ["#0b2a30", "#0e4d57", "#0e7c86", "#22d3ee", "#a5f3fc"]
+}
