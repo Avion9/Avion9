@@ -1,6 +1,12 @@
 <p align="center">
+  <img width="100%" src="./city/header.svg" alt="Ilias Ouztato, Full Stack Developer / 3D"/>
+</p>
+
+<!-- Previous header. To switch back, replace the block above with this one:
+<p align="center">
   <img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:0e2024,50:193e63,100:178fd0&height=190&section=header&text=Ilias%20Ouztato&fontColor=ddfbfd&fontSize=52&fontAlignY=38&desc=Full%20Stack%20Developer%20%2F%203D&descAlignY=58&descSize=18" alt="Ilias Ouztato"/>
 </p>
+-->
 
 <p align="center">
   <img src="https://img.shields.io/badge/React-193e63?style=flat-square&logo=react&logoColor=aceaf7"/>

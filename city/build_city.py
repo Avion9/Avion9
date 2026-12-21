@@ -7,6 +7,7 @@ Env: GITHUB_TOKEN, USERNAME. Optional: LANDMARKS (comma separated public repos)
 and STATS_TOKEN, a read-only personal token that lets the languages and
 repository count include private repos. Only totals are ever drawn.
 YEARS (comma separated, e.g. 2025,2024) also draws city-<year>.svg for each.
+HEADER_TITLE and HEADER_TAGLINE draw header.svg.
 """
 import datetime as dt
 import json
@@ -321,6 +322,106 @@ def landmark(repo):
             f"<style>text{{font-family:{FONT}}}</style>{''.join(body)}</svg>")
 
 
+def header(title, tagline, history, today):
+    """The profile banner: a trail rising over a skyline of the last 52 weeks.
+
+    Each building is one week of contributions. The trail follows the rooftops,
+    then climbs and ends in a small arrow.
+    """
+    hw, hh, ground = 1280, 360, 338
+    weeks = []
+    for i in range(52):
+        end = today - dt.timedelta(7 * (51 - i))
+        weeks.append(sum(history.get(end - dt.timedelta(d), 0) for d in range(7)))
+    peak = max(weeks) or 1
+
+    rng = random.Random(5)
+    body = [f'<rect width="{hw}" height="{hh}" rx="18" fill="url(#sky)"/>',
+            '<rect width="1280" height="360" rx="18" fill="url(#haze)"/>']
+    body += [f'<circle cx="{rng.uniform(20, hw-20):.0f}" cy="{rng.uniform(14, 210):.0f}" r="{rng.choice((.7, 1, 1.3))}" '
+             f'fill="{INK}" opacity="{rng.uniform(.15, .6):.2f}"/>' for _ in range(80)]
+
+    # Far skyline for depth: no data, just texture.
+    x, far = 0.0, []
+    while x < hw:
+        w = rng.uniform(18, 46)
+        far.append(f'M{x:.1f} {ground}V{ground - rng.uniform(26, 92):.1f}h{w:.1f}V{ground}z')
+        x += w + rng.uniform(0, 6)
+    body.append(f'<path d="{"".join(far)}" fill="#10283a"/>')
+
+    # Near skyline: one building per week.
+    step = 1110 / 52  # the skyline stops short of the right edge, leaving room for the climb
+    tops, lit, dark, near = [], [], [], []
+    for i, n in enumerate(weeks):
+        w = step - 3
+        x0 = i * step + 1.5
+        h = 16 + 132 * math.sqrt(n / peak)
+        top = ground - h
+        tops.append((x0 + w / 2, top))
+        near.append(f'M{x0:.1f} {ground}V{top:.1f}h{w:.1f}V{ground}z')
+        wrng = random.Random(i)
+        for wy in range(int(top) + 7, ground - 8, 9):
+            for wx in (x0 + 4, x0 + w / 2 - 1.5, x0 + w - 7):
+                on = wrng.random() < (.12 + .7 * n / peak if n else .05)
+                (lit if on else dark).append(f'M{wx:.1f} {wy}h3v4h-3z')
+    body += [f'<path d="{"".join(near)}" fill="url(#tower)"/>',
+             f'<path d="{"".join(dark)}" fill="#0f2742"/>',
+             f'<path d="{"".join(lit)}" fill="{INK}" opacity=".85"/>',
+             f'<rect y="{ground}" width="{hw}" height="{hh-ground}" fill="#0a171b"/>']
+
+    # The trail: smoothed rooftops, then the climb to the arrow.
+    pts = [(0, tops[0][1] - 26)]
+    for k in range(0, 52, 4):
+        xs, ys = zip(*tops[k:k + 4])
+        pts.append((sum(xs) / len(xs), min(ys) - 26))
+    pts = [p for p in pts if p[0] < 1010]  # leave room for a smooth climb
+    pts += [(1062, min(y for _, y in tops[-6:]) - 34), (1176, 104)]
+    d = f"M{pts[0][0]:.1f} {pts[0][1]:.1f}"
+    for a, b in zip(pts[:-2], pts[1:-1]):
+        mx = (a[0] + b[0]) / 2
+        d += f"C{mx:.1f} {a[1]:.1f} {mx:.1f} {b[1]:.1f} {b[0]:.1f} {b[1]:.1f}"
+    # The last stretch leaves flat and arrives climbing, so the arrow points up and right.
+    (ax, ay), (bx, by) = pts[-2], pts[-1]
+    c2 = (bx - (bx - ax) * .35, by + (ay - by) * .3)
+    d += f"C{ax + (bx - ax) * .45:.1f} {ay:.1f} {c2[0]:.1f} {c2[1]:.1f} {bx:.1f} {by:.1f}"
+    length = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * 1.15
+    angle = math.degrees(math.atan2(by - c2[1], bx - c2[0]))
+    body += [f'<path d="{d}" fill="none" stroke="url(#trail)" stroke-width="7" stroke-linecap="round" '
+             f'opacity=".35" filter="url(#glow)" class="draw" style="--len:{length:.0f}"/>',
+             f'<path d="{d}" fill="none" stroke="url(#trail)" stroke-width="2.4" stroke-linecap="round" '
+             f'class="draw" style="--len:{length:.0f}"/>']
+
+    chevron = "M-11 -7L0 0L-11 7"
+    body.append(f'<g transform="translate({bx:.1f} {by:.1f}) rotate({angle:.1f})"><g class="fly">'
+                f'<path d="{chevron}" fill="none" stroke="#39b3e3" stroke-width="7" stroke-linecap="round" '
+                f'stroke-linejoin="round" opacity=".45" filter="url(#glow)"/>'
+                f'<path d="{chevron}" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round" '
+                f'stroke-linejoin="round"/></g></g>')
+
+    body += [text(64, 138, title, 76, INK, 800).replace("<text ", '<text letter-spacing="-1.5" '),
+             text(68, 182, tagline, 25, ACCENT, 600)]
+
+    style = (f"text{{font-family:{FONT}}}"
+             ".draw{stroke-dasharray:var(--len);animation:draw 2.6s cubic-bezier(.5,0,.2,1) backwards}"
+             "@keyframes draw{from{stroke-dashoffset:var(--len)}}"
+             ".fly{animation:fly 2.6s cubic-bezier(.5,0,.2,1) backwards}"
+             "@keyframes fly{from{transform:translateX(-40px);opacity:0}70%{opacity:0}}"
+             "@media(prefers-reduced-motion:reduce){.draw,.fly{animation:none}}")
+    defs = ('<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a24"/>'
+            '<stop offset="1" stop-color="#14304a"/></linearGradient>'
+            '<radialGradient id="haze" cx=".88" cy=".28" r=".55"><stop offset="0" stop-color="#1a68ad" stop-opacity=".35"/>'
+            '<stop offset="1" stop-color="#1a68ad" stop-opacity="0"/></radialGradient>'
+            '<linearGradient id="tower" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c4f7e"/>'
+            '<stop offset="1" stop-color="#112b44"/></linearGradient>'
+            '<linearGradient id="trail" x1="0" x2="1"><stop offset="0" stop-color="#39b3e3" stop-opacity=".3"/>'
+            '<stop offset=".55" stop-color="#39b3e3"/><stop offset="1" stop-color="#ddfbfd"/></linearGradient>'
+            '<filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{hw}" height="{hh}" viewBox="0 0 {hw} {hh}" role="img" '
+            f'aria-label="{escape(title)}, {escape(tagline)}"><style>{style}</style><defs>{defs}'
+            f'<clipPath id="card"><rect width="{hw}" height="{hh}" rx="18"/></clipPath></defs>'
+            f'<g clip-path="url(#card)">{"".join(body)}</g></svg>')
+
+
 def button(label, back=False):
     """A badge-style link button: towers and a forward arrow, or a back arrow."""
     if back:
@@ -416,6 +517,9 @@ def main():
     (OUT / "stats.svg").write_text(stats_card(history, repo_count))
     (OUT / "languages.svg").write_text(languages_card(sizes, colours))
     (OUT / "city.svg").write_text(city(days, totals, months, today))
+    if os.environ.get("HEADER_TITLE"):
+        (OUT / "header.svg").write_text(header(os.environ["HEADER_TITLE"], os.environ.get("HEADER_TAGLINE", ""),
+                                               history, today))
     years = [int(y) for y in os.environ.get("YEARS", "").replace(" ", "").split(",") if y]
     if years:
         (OUT / "button-back.svg").write_text(button("BACK TO PROFILE", back=True))

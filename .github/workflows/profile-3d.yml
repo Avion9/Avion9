@@ -22,6 +22,8 @@ jobs:
           USERNAME: ${{ github.repository_owner }}
           LANDMARKS: Cine4us,Todo-List
           YEARS: 2025,2024,2023
+          HEADER_TITLE: Ilias Ouztato
+          HEADER_TAGLINE: Full Stack Developer / 3D
       - name: Commit & Push
         run: |
           git config user.name "github-actions[bot]"
