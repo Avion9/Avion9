@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="100%" src="./city/header.svg" alt="Ilias Ouztato, Full Stack Developer "/>
+  <img width="100%" src="./city/header.svg" alt="Ilias Ouztato, Full Stack Developer"/>
 </p>
 
 <!-- Previous header. To switch back, replace the block above with this one:
