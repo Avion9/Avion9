@@ -1,9 +1,11 @@
-"""Draws the profile's contribution city and landmark cards as SVG.
+"""Draws the profile's contribution city, stats and landmark cards as SVG.
 
 Each month is a city block, each day a lot, and each building's height is that
 day's contribution count. Standard library only.
 
-Env: GITHUB_TOKEN, USERNAME. Optional: LANDMARKS (comma separated public repos).
+Env: GITHUB_TOKEN, USERNAME. Optional: LANDMARKS (comma separated public repos)
+and STATS_TOKEN, a read-only personal token that lets the languages and
+repository count include private repos. Only totals are ever drawn.
 """
 import datetime as dt
 import json
@@ -11,6 +13,7 @@ import math
 import os
 import random
 import textwrap
+import urllib.error
 import urllib.request
 from html import escape
 from pathlib import Path
@@ -31,6 +34,19 @@ FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 WALLS = [("#1c5592", "#193e63", "#14304d"), ("#1a68ad", "#1a4b82", "#163c68"),
          ("#178fd0", "#1a68ad", "#1a4b82"), ("#aceaf7", "#197cc2", "#1c5592")]
 LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
+
+
+def pick_token():
+    """Use STATS_TOKEN when it works, so an expired one never stops the city."""
+    personal = os.environ.get("STATS_TOKEN")
+    if personal:
+        fallback, os.environ["GITHUB_TOKEN"] = os.environ.get("GITHUB_TOKEN", ""), personal
+        try:
+            api("{viewer{login}}")
+            return
+        except urllib.error.HTTPError as err:
+            print(f"::warning::STATS_TOKEN was rejected ({err.code}). Showing public repos only.")
+            os.environ["GITHUB_TOKEN"] = fallback
 
 
 def api(query, **variables):
@@ -64,11 +80,43 @@ def fetch(user, start, today):
             date = dt.date.fromisoformat(d["date"])
             if start <= date <= today:
                 days[date] = (d["contributionCount"], LEVELS.index(d["contributionLevel"]))
-    years = sorted(col["contributionYears"])[-4:]
+    years = sorted(col["contributionYears"])
     parts = "".join(f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{y}-12-31T23:59:59Z")'
-                    "{contributionCalendar{totalContributions}}" for y in years)
-    totals = api("query($u:String!){user(login:$u){" + parts + "}}", u=user)["user"]
-    return days, {y: totals[f"y{y}"]["contributionCalendar"]["totalContributions"] for y in years}
+                    "{contributionCalendar{weeks{contributionDays{date contributionCount}}}}" for y in years)
+    calendars = api("query($u:String!){user(login:$u){" + parts + "}}", u=user)["user"] if years else {}
+    history = {dt.date.fromisoformat(d["date"]): d["contributionCount"]
+               for cal in calendars.values() for week in cal["contributionCalendar"]["weeks"]
+               for d in week["contributionDays"]}
+    return days, history
+
+
+def fetch_repos(user):
+    """Owned, non-fork repos as {language: bytes} plus a count."""
+    sizes, count, cursor = {}, 0, None
+    while True:
+        page = api("""query($u:String!,$c:String){user(login:$u){repositories(first:100,after:$c,
+            ownerAffiliations:OWNER,isFork:false){totalCount pageInfo{hasNextPage endCursor}
+            nodes{name languages(first:20,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}}}}""",
+                   u=user, c=cursor)["user"]["repositories"]
+        count = page["totalCount"]
+        for repo in page["nodes"]:
+            if repo["name"].lower() == user.lower():
+                continue  # this script is not a sample of your work
+            for edge in repo["languages"]["edges"]:
+                name = edge["node"]["name"]
+                sizes[name] = sizes.get(name, 0) + edge["size"]
+        if not page["pageInfo"]["hasNextPage"]:
+            return sizes, count
+        cursor = page["pageInfo"]["endCursor"]
+
+
+def longest_streak(history):
+    best = run = 0
+    previous = None
+    for day in sorted(d for d, n in history.items() if n):
+        run = run + 1 if previous and day - previous == dt.timedelta(1) else 1
+        best, previous = max(best, run), day
+    return best
 
 
 def iso(x, y, z=0):
@@ -269,11 +317,56 @@ def landmark(repo):
             f"<style>text{{font-family:{FONT}}}</style>{''.join(body)}</svg>")
 
 
+def card(title, body):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="440" height="210" viewBox="0 0 440 210">'
+            f"<style>text{{font-family:{FONT}}}</style>"
+            f'<rect width="440" height="210" rx="12" fill="#132a32"/>{text(24, 40, title, 19, INK, 700)}{body}</svg>')
+
+
+def stats_card(history, repo_count):
+    total, active = sum(history.values()), sum(n > 0 for n in history.values())
+    cells = [(total, "contributions"), (active, "active days"),
+             (longest_streak(history), "day longest streak"), (repo_count, "repositories")]
+    body = ""
+    for i, (value, label) in enumerate(cells):
+        x, y = 24 + i % 2 * 208, 96 + i // 2 * 68
+        body += text(x, y, f"{value:,}", 34, ACCENT, 700) + text(x, y + 23, label, 15, MUTED)
+    return card("All-time activity", body)
+
+
+def languages_card(sizes):
+    total = sum(sizes.values())
+    if not total:
+        return card("Languages", text(24, 84, "No code to count yet", 15, MUTED))
+    ranked = sorted(sizes.items(), key=lambda item: -item[1])
+    top = ranked[:6] if len(ranked) <= 6 else ranked[:5] + [("Other", sum(n for _, n in ranked[5:]))]
+    shades = ["#39b3e3", "#1a68ad", "#aceaf7", "#5c86b8", "#178fd0", "#56707c"]
+    x, body = 24.0, '<clipPath id="bar"><rect x="24" y="62" width="392" height="12" rx="4"/></clipPath><g clip-path="url(#bar)">'
+    for (_, size), shade in zip(top, shades):
+        width = 392 * size / total
+        body += f'<rect x="{x:.1f}" y="62" width="{width:.1f}" height="12" fill="{shade}"/>'
+        x += width
+    body += "</g>"
+    for i, ((name, size), shade) in enumerate(zip(top, shades)):
+        x, y = 24 + i % 2 * 208, 110 + i // 2 * 34
+        body += (f'<circle cx="{x+6}" cy="{y-5}" r="6" fill="{shade}"/>' + text(x + 20, y, name, 15, INK)
+                 + text(x + 184, y, f"{100*size/total:.1f}%", 15, MUTED, anchor="end"))
+    return card("Languages", body)
+
+
 def main():
     user = os.environ["USERNAME"]
     today = dt.datetime.now(dt.timezone.utc).date()
     months = month_starts(today)
-    days, totals = fetch(user, months[0], today)
+    pick_token()
+    days, history = fetch(user, months[0], today)
+    totals = {}
+    for day, n in history.items():
+        totals[day.year] = totals.get(day.year, 0) + n
+    totals = dict(sorted(totals.items())[-4:])
+    sizes, repo_count = fetch_repos(user)
+    (OUT / "stats.svg").write_text(stats_card(history, repo_count))
+    (OUT / "languages.svg").write_text(languages_card(sizes))
     (OUT / "city.svg").write_text(city(days, totals, months, today))
     for name in filter(None, os.environ.get("LANDMARKS", "").split(",")):
         repo = api("""query($u:String!,$n:String!){repository(owner:$u,name:$n){

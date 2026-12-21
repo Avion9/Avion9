@@ -29,8 +29,8 @@
 ## Population
 
 <p align="center">
-  <img height="165" src="https://github-readme-stats.vercel.app/api?username=avion9&show_icons=true&hide_border=true&bg_color=0e2024&title_color=39b3e3&text_color=ddfbfd&icon_color=39b3e3&ring_color=39b3e3&title=Profile%20Signal&include_all_commits=true"/>
-  <img height="165" src="https://github-readme-stats.vercel.app/api/top-langs/?username=avion9&layout=compact&hide_border=true&bg_color=0e2024&title_color=39b3e3&text_color=ddfbfd"/>
+  <img width="48%" src="./city/stats.svg" alt="All-time GitHub activity"/>
+  <img width="48%" src="./city/languages.svg" alt="Languages across my repositories"/>
 </p>
 
 ## Landmarks

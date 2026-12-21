@@ -18,6 +18,7 @@ jobs:
         run: python3 city/build_city.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
           LANDMARKS: Cine4us,Todo-List
       - name: Commit & Push
