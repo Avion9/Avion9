@@ -92,12 +92,12 @@ def fetch(user, start, today):
 
 
 def fetch_repos(user):
-    """Owned, non-fork repos as {language: bytes} plus a count."""
-    sizes, count, cursor = {}, 0, None
+    """Owned, non-fork repos as {language: bytes}, GitHub's colour for each, and a count."""
+    sizes, colours, count, cursor = {}, {}, 0, None
     while True:
         page = api("""query($u:String!,$c:String){user(login:$u){repositories(first:100,after:$c,
             ownerAffiliations:OWNER,isFork:false){totalCount pageInfo{hasNextPage endCursor}
-            nodes{name languages(first:20,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}}}}""",
+            nodes{name languages(first:20,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}}}""",
                    u=user, c=cursor)["user"]["repositories"]
         count = page["totalCount"]
         for repo in page["nodes"]:
@@ -106,8 +106,9 @@ def fetch_repos(user):
             for edge in repo["languages"]["edges"]:
                 name = edge["node"]["name"]
                 sizes[name] = sizes.get(name, 0) + edge["size"]
+                colours[name] = edge["node"]["color"]
         if not page["pageInfo"]["hasNextPage"]:
-            return sizes, count
+            return sizes, colours, count
         cursor = page["pageInfo"]["endCursor"]
 
 
@@ -379,13 +380,14 @@ def stats_card(history, repo_count):
     return card("All-time activity", body)
 
 
-def languages_card(sizes):
+def languages_card(sizes, colours):
     total = sum(sizes.values())
     if not total:
         return card("Languages", text(24, 84, "No code to count yet", 15, MUTED))
     ranked = sorted(sizes.items(), key=lambda item: -item[1])
     top = ranked[:6] if len(ranked) <= 6 else ranked[:5] + [("Other", sum(n for _, n in ranked[5:]))]
-    shades = ["#39b3e3", "#1a68ad", "#aceaf7", "#5c86b8", "#178fd0", "#56707c"]
+    # GitHub's own language colours; "Other" and colourless languages use GitHub's grey.
+    shades = [colours.get(name) or "#ededed" for name, _ in top]
     x, body = 24.0, '<clipPath id="bar"><rect x="24" y="62" width="392" height="12" rx="4"/></clipPath><g clip-path="url(#bar)">'
     for (_, size), shade in zip(top, shades):
         width = 392 * size / total
@@ -410,9 +412,9 @@ def main():
     for day, n in history.items():
         totals[day.year] = totals.get(day.year, 0) + n
     totals = dict(sorted(totals.items())[-4:])
-    sizes, repo_count = fetch_repos(user)
+    sizes, colours, repo_count = fetch_repos(user)
     (OUT / "stats.svg").write_text(stats_card(history, repo_count))
-    (OUT / "languages.svg").write_text(languages_card(sizes))
+    (OUT / "languages.svg").write_text(languages_card(sizes, colours))
     (OUT / "city.svg").write_text(city(days, totals, months, today))
     years = [int(y) for y in os.environ.get("YEARS", "").replace(" ", "").split(",") if y]
     if years:
