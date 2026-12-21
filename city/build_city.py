@@ -6,6 +6,7 @@ day's contribution count. Standard library only.
 Env: GITHUB_TOKEN, USERNAME. Optional: LANDMARKS (comma separated public repos)
 and STATS_TOKEN, a read-only personal token that lets the languages and
 repository count include private repos. Only totals are ever drawn.
+YEARS (comma separated, e.g. 2025,2024) also draws city-<year>.svg for each.
 """
 import datetime as dt
 import json
@@ -82,12 +83,12 @@ def fetch(user, start, today):
                 days[date] = (d["contributionCount"], LEVELS.index(d["contributionLevel"]))
     years = sorted(col["contributionYears"])
     parts = "".join(f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{y}-12-31T23:59:59Z")'
-                    "{contributionCalendar{weeks{contributionDays{date contributionCount}}}}" for y in years)
+                    "{contributionCalendar{weeks{contributionDays{date contributionCount contributionLevel}}}}" for y in years)
     calendars = api("query($u:String!){user(login:$u){" + parts + "}}", u=user)["user"] if years else {}
-    history = {dt.date.fromisoformat(d["date"]): d["contributionCount"]
-               for cal in calendars.values() for week in cal["contributionCalendar"]["weeks"]
-               for d in week["contributionDays"]}
-    return days, history
+    levels = {dt.date.fromisoformat(d["date"]): (d["contributionCount"], LEVELS.index(d["contributionLevel"]))
+              for cal in calendars.values() for week in cal["contributionCalendar"]["weeks"]
+              for d in week["contributionDays"]}
+    return days, levels
 
 
 def fetch_repos(user):
@@ -286,8 +287,10 @@ def city(days, totals, months, today):
     y = H - 44 - 30 * (len(totals) - 1)
     body.append(text(50, y - 34, "Year by year", 20, MUTED))
     for year, n in totals.items():
-        body += [text(50, y, year, 20, INK),
-                 f'<rect x="110" y="{y-13}" width="{max(3, 150*n/top):.0f}" height="12" rx="2" fill="{ACCENT}"/>',
+        shown = any(m.year == year for m in months)
+        body += [text(50, y, year, 20, INK if shown else MUTED),
+                 f'<rect x="110" y="{y-13}" width="{max(3, 150*n/top):.0f}" height="12" rx="2" '
+                 f'fill="{ACCENT if shown else "#35576a"}"/>',
                  text(120 + max(3, 150 * n / top), y, f"{n:,}", 20, MUTED)]
         y += 30
     body += [text(W - 48, H - 74, "One block per month", 20, MUTED, anchor="end"),
@@ -315,6 +318,48 @@ def landmark(repo):
         body.append(text(416, 148, f"{n} star{'s' if n != 1 else ''}", 15, MUTED, anchor="end"))
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="440" height="170" viewBox="0 0 440 170">'
             f"<style>text{{font-family:{FONT}}}</style>{''.join(body)}</svg>")
+
+
+def button(label, back=False):
+    """A badge-style link button: towers and a forward arrow, or a back arrow."""
+    if back:
+        icon = (f'<path d="M27 13l-7 7l7 7" fill="none" stroke="{INK}" stroke-width="2.4" '
+                'stroke-linecap="round" stroke-linejoin="round"/>')
+    else:
+        icon = ""
+        for x, h, shade in ((14, 12, "#aceaf7"), (22, 20, "#ddfbfd"), (30, 9, "#aceaf7")):
+            icon += (f'<path d="M{x} {33-h}l4 -2v{h}l-4 2z" fill="{shade}"/>'
+                     f'<path d="M{x+4} {31-h}l4 2v{h}l-4 -2z" fill="#39b3e3"/>'
+                     f'<path d="M{x} {33-h}l4 -2l4 2l-4 2z" fill="#ffffff"/>')
+    width = 60 + len(label) * 11 + (16 if back else 44)
+    arrow = "" if back else (f'<path d="M{width-26} 15l6 5l-6 5" fill="none" stroke="{ACCENT}" '
+                             'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="40" viewBox="0 0 {width} 40" '
+            f'role="img" aria-label="{label.title()}">'
+            f"<style>text{{font-family:{FONT};font-size:13px}}</style>"
+            f'<rect width="{width}" height="40" rx="6" fill="#193e63"/>'
+            f'<path d="M6 0H46V40H6A6 6 0 0 1 0 34V6A6 6 0 0 1 6 0z" fill="#1a68ad"/>{icon}'
+            f'<text x="60" y="25" font-weight="700" letter-spacing="2" fill="{INK}">{label}</text>{arrow}</svg>')
+
+
+def year_page(user, year, years):
+    """A page for one past year: back to the profile, the city, then the other years."""
+    others = "\n".join(f'  <a href="./year-{y}.md"><img height="40" src="./button-{y}.svg" alt="Visit {y}"/></a>'
+                       for y in years if y != year)
+    return f"""<p align="left">
+  <a href="https://github.com/{user}"><img height="40" src="./button-back.svg" alt="Back to profile"/></a>
+</p>
+
+<p align="center">
+  <img width="100%" src="./city-{year}.svg" alt="Contribution city for {year}"/>
+</p>
+
+<p align="center"><sub>Every building is a day. Taller means more contributions.</sub></p>
+
+<p align="center">
+{others}
+</p>
+"""
 
 
 def card(title, body):
@@ -359,7 +404,8 @@ def main():
     today = dt.datetime.now(dt.timezone.utc).date()
     months = month_starts(today)
     pick_token()
-    days, history = fetch(user, months[0], today)
+    days, levels = fetch(user, months[0], today)
+    history = {day: n for day, (n, _) in levels.items()}
     totals = {}
     for day, n in history.items():
         totals[day.year] = totals.get(day.year, 0) + n
@@ -368,6 +414,15 @@ def main():
     (OUT / "stats.svg").write_text(stats_card(history, repo_count))
     (OUT / "languages.svg").write_text(languages_card(sizes))
     (OUT / "city.svg").write_text(city(days, totals, months, today))
+    years = [int(y) for y in os.environ.get("YEARS", "").replace(" ", "").split(",") if y]
+    if years:
+        (OUT / "button-back.svg").write_text(button("BACK TO PROFILE", back=True))
+    for year in years:
+        span = [dt.date(year, m, 1) for m in range(1, 13)]
+        past = {d: v for d, v in levels.items() if d.year == year}
+        (OUT / f"city-{year}.svg").write_text(city(past, totals, span, dt.date(year, 12, 31)))
+        (OUT / f"button-{year}.svg").write_text(button(f"VISIT {year}"))
+        (OUT / f"year-{year}.md").write_text(year_page(user, year, years))
     for name in filter(None, os.environ.get("LANDMARKS", "").split(",")):
         repo = api("""query($u:String!,$n:String!){repository(owner:$u,name:$n){
             name description isPrivate stargazerCount primaryLanguage{name color}}}""", u=user, n=name.strip())["repository"]
