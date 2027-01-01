@@ -64,10 +64,8 @@ def api(query, **variables):
     return body["data"]
 
 
-def month_starts(today):
-    """First day of the last 12 calendar months, oldest first."""
-    n = today.year * 12 + today.month - 1
-    return [dt.date(m // 12, m % 12 + 1, 1) for m in range(n - 11, n + 1)]
+def month_starts(year):
+    return [dt.date(year, m, 1) for m in range(1, 13)]
 
 
 def fetch(user, start, today):
@@ -279,7 +277,7 @@ def city(days, totals, months, today):
     total = sum(c for c, _ in days.values())
     body += [text(48, 92, f"{total:,}", 64, INK, 700),
              text(50, 126, "contributions", 24, MUTED),
-             text(50, 156, f"{months[0]:%b %Y} to {today:%b %Y}", 20, MUTED)]
+             text(50, 156, f"in {months[0].year}", 20, MUTED)]
     if peak:
         best = max(days, key=lambda d: (days[d][0], d))
         body += [text(W - 48, 72, "Tallest building", 20, MUTED, anchor="end"),
@@ -433,7 +431,7 @@ def button(label, back=False):
             icon += (f'<path d="M{x} {33-h}l4 -2v{h}l-4 2z" fill="{shade}"/>'
                      f'<path d="M{x+4} {31-h}l4 2v{h}l-4 -2z" fill="#39b3e3"/>'
                      f'<path d="M{x} {33-h}l4 -2l4 2l-4 2z" fill="#ffffff"/>')
-    width = 60 + len(label) * 11 + (16 if back else 44)
+    width = 60 + len(label) * 9 + (30 if back else 34)
     arrow = "" if back else (f'<path d="M{width-26} 15l6 5l-6 5" fill="none" stroke="{ACCENT}" '
                              'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="40" viewBox="0 0 {width} 40" '
@@ -505,14 +503,14 @@ def languages_card(sizes, colours):
 def main():
     user = os.environ["USERNAME"]
     today = dt.datetime.now(dt.timezone.utc).date()
-    months = month_starts(today)
+    months = month_starts(today.year)
     pick_token()
     days, levels = fetch(user, months[0], today)
     history = {day: n for day, (n, _) in levels.items()}
     totals = {}
     for day, n in history.items():
         totals[day.year] = totals.get(day.year, 0) + n
-    totals = dict(sorted(totals.items())[-4:])
+    totals = dict(sorted(totals.items())[-5:])
     sizes, colours, repo_count = fetch_repos(user)
     (OUT / "stats.svg").write_text(stats_card(history, repo_count))
     (OUT / "languages.svg").write_text(languages_card(sizes, colours))
@@ -524,9 +522,8 @@ def main():
     if years:
         (OUT / "button-back.svg").write_text(button("BACK TO PROFILE", back=True))
     for year in years:
-        span = [dt.date(year, m, 1) for m in range(1, 13)]
         past = {d: v for d, v in levels.items() if d.year == year}
-        (OUT / f"city-{year}.svg").write_text(city(past, totals, span, dt.date(year, 12, 31)))
+        (OUT / f"city-{year}.svg").write_text(city(past, totals, month_starts(year), dt.date(year, 12, 31)))
         (OUT / f"button-{year}.svg").write_text(button(f"VISIT {year}"))
         (OUT / f"year-{year}.md").write_text(year_page(user, year, years))
     for name in filter(None, os.environ.get("LANDMARKS", "").split(",")):
