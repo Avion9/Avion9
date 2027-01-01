@@ -21,7 +21,7 @@ jobs:
           STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
           LANDMARKS: Cine4us,Todo-List
-          YEARS: 2025,2024,2023
+          YEARS: 2026,2025,2024,2023
           HEADER_TITLE: Ilias Ouztato
           HEADER_TAGLINE: Full Stack Developer
       - name: Commit & Push
